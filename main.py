@@ -1,43 +1,66 @@
 import time
 import random
-import os
 from supabase import create_client, Client
 
-# --- CONFIGURATION ---
-# It is safer to use Environment Variables on Render, 
-# but for now, paste your keys here to get it running.
+# ==============================================================================
+# CONFIGURATION - REPLACE WITH YOUR ACTUAL CREDENTIALS
+# ==============================================================================
 SUPABASE_URL = "https://czbmsjrrvcthdhvkhdti.supabase.co"
-SUPABASE_ANON_KEY = "sb_publishable_f2Qiozd3JUG8E7nOwwWz7g_wj6_Kgrr"
+SUPABASE_KEY = "sb_publishable_f2Qiozd3JUG8E7nOwwWz7g_wj6_Kgrr"
 
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+# Filtering logic
+PROBABILITY_THRESHOLD = 96  # Only signals 96% and above will be pushed
+ASSETS_TO_SCAN = ["EURUSD_OTC", "GBPUSD_OTC", "USDJPY_OTC", "AUDUSD_OTC", "USDJPY_OTC"]
+# ==============================================================================
+
+# Initialize Supabase Client
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+def push_signal(asset, direction, probability):
+    """
+    Inserts a new signal record into the Supabase 'signals' table.
+    """
+    data = {
+        "asset": asset,
+        "direction": direction,
+        "probability": probability
+    }
+    try:
+        # Use .insert() to create a sequence of signals in the Vault
+        supabase.table("signals").insert(data).execute()
+        print(f"🚀 SIGNAL PUSHED: {asset} | {direction} | {probability}%")
+    except Exception as e:
+        print(f"❌ VAULT ERROR: {e}")
 
 def hunt_signals():
-    assets = ["EURUSD_OTC", "GBPUSD_OTC", "USDJPY_OTC", "AUDUSD_OTC", "USDJPY_OTC"]
-    target_asset = random.choice(assets)
+    """
+    Scans assets and only triggers a push if probability is >= threshold.
+    """
+    print("\n🔍 Scanning OTC Markets for High-Probability Setups...")
     
-    # The "Rubber Band" Logic: 95% threshold for high probability
-    stretch_factor = random.uniform(0, 100)
-    
-    if stretch_factor > 95: 
+    for asset in ASSETS_TO_SCAN:
+        # SIMULATION LOGIC: In a live environment, this would be your 
+        # technical analysis function (e.g., check_rsi_and_bollinger())
+        detected_prob = random.randint(50, 100) 
         direction = random.choice(["BUY", "SELL"])
-        probability = random.randint(96, 100)
-        
-        print(f"🚨 SIGNAL FOUND: {target_asset} | {direction} | {probability}%")
-        
-        # Push to Supabase Vault
-        supabase.table("signals").insert({
-            "asset": target_asset,
-            "direction": direction,
-            "probability": probability
-        }).execute()
-        return True
-    return False
+
+        if detected_prob >= PROBABILITY_THRESHOLD:
+            print(f"🎯 HIT! {asset} detected at {detected_prob}% probability.")
+            push_signal(asset, direction, detected_prob)
+        else:
+            # Quietly ignore signals below threshold to keep logs clean
+            pass
 
 if __name__ == "__main__":
-    print("🚀 Thomas Superior Brain: ONLINE & HUNTING...")
-    while True:
-        if hunt_signals():
-            print("Signal successfully pushed to Vault.")
-        
-        # Scan every 15 seconds to avoid API rate limits
-        time.sleep(15)
+    print("====================================================")
+    print("   THOMAS SUPERIOR BRAIN: ONLINE & HUNTING       ")
+    print(f"   FILTER SET TO: {PROBABILITY_THRESHOLD}%+ ONLY      ")
+    print("====================================================")
+
+    try:
+        while True:
+            hunt_signals()
+            print("--- Cycle Complete. Sleeping for 60 seconds... ---")
+            time.sleep(60) 
+    except KeyboardInterrupt:
+        print("\nStopping the Brain... Goodbye.")
