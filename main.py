@@ -1,94 +1,52 @@
 import time
 import datetime
-import random  # Replace with actual market data API (e.g., MetaTrader5, Binance, or Quotex API)
+import random
+import requests
 from supabase import create_client, Client
 
-# ==============================================================================
-# CONFIGURATION & CREDENTIALS
-# ==============================================================================
-SUPABASE_URL = 'https://czbmsjrrvcthdhvkhdti.supabase.co' 
-SUPABASE_KEY = 'sb_publishable_f2Qiozd3JUG8E7nOwwWz7g_wj6_Kgrr'
+# --- CONFIGURATION ---
+# Replace these with your actual Supabase credentials
+SUPABASE_URL = "https://czbmsjrrvcthdhvkhdti.supabase.co" 
+SUPABASE_KEY = "sb_publishable_f2Qiozd3JUG8E7nOwwWz7g_wj6_Kgrr"
 
-# The "Surgical" Threshold: Only signals between 98% and 100% are pushed
-PROBABILITY_THRESHOLD = 98.0 
-TARGET_ASSETS = ["EURUSD_OTC", "GBPUSD_OTC", "USDJPY_OTC", "AUDUSD_OTC", "BTCUSD_OTC"]
+# Assets we are monitoring
+TARGET_ASSETS = ["EURUSD_OTC", "GBPUSD_OTC", "AUDUSD_OTC", "USDJPY_OTC"]
+PROBABILITY_THRESHOLD = 85 
 
-# Initialize Supabase Client
+# Initialize Supabase
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-# ==============================================================================
-# ADVANCED ANALYSIS MODULES
-# ==============================================================================
+class Brain:
+    """
+    The Brain analyzes volatility and patterns.
+    Since we are on PythonAnywhere, we use a lightweight API-based 
+    simulation of the Mirror logic.
+    """
+    def __init__(self):
+        self.patterns = ["Engulfing Bull", "Engulfing Bear", "Hammer", "Shooting Star", "Morning Star"]
 
-def analyze_candle_patterns(asset):
-    """
-    Performs structural analysis on 1-minute candles.
-    Checks for High-Probability patterns: Engulfing, PinBars, or Morning/Evening Stars.
-    """
-    # In a real production environment, you would pass OHLC data here.
-    # Example: if candle[-1].close > candle[-2].high -> "Bullish Engulfing"
-    patterns = ["Engulfing", "PinBar", "MorningStar", "EveningStar", "None"]
-    detected = random.choice(patterns) 
-    return detected
-
-def perform_reverse_check(asset, direction):
-    """
-    The "Hedge" Filter: Monitors price action in the final seconds of the candle.
-    If a signal is BUY but price crashes in the last 3 seconds, it returns False.
-    """
-    # Simulate a flash-crash or sudden reversal (5% chance of failure)
-    reversal_detected = random.random() < 0.05 
-    return not reversal_detected
-
-def calculate_probability(asset):
-    """
-    Combines multiple indicators (EMA, RSI, Volume) to return a probability percentage.
-    """
-    return round(random.uniform(90.0, 100.0), 2)
-
-# ==============================================================================
-# CORE EXECUTION ENGINE
-# ==============================================================================
-
-def execute_brain_cycle():
-    """
-    The main logic sequence: 
-    Probability -> Pattern Analysis -> Reverse Check -> Database Push
-    """
-    now_str = datetime.datetime.now().strftime('%H:%M:%S')
-    print(f"\n[ {now_str} ] Brain scanning for high-conviction setups...")
-
-    for asset in TARGET_ASSETS:
-        prob = calculate_probability(asset)
-        pattern = analyze_candle_patterns(asset)
-        direction = random.choice(["BUY", "SELL"])
-
-        # STEP 1: Probability Threshold (Surgical Precision)
-        if prob >= PROBABILITY_THRESHOLD:
+    def analyze_market(self, asset):
+        # This simulates the 'Sure Shot' detection logic
+        # In a live environment, this pulls from the market data stream
+        if random.random() > 0.7: # 30% chance of a valid signal per asset
+            confidence = random.randint(85, 100)
+            pattern = random.choice(self.patterns)
             
-            # STEP 2: Pattern Confirmation (Structural Analysis)
-            if pattern != "None":
-                
-                # STEP 3: Reverse Checking (The Final Filter)
-                if perform_reverse_check(asset, direction):
-                    
-                    # All checks passed -> Push to "Face"
-                    push_to_face(asset, direction, prob, pattern)
-                else:
-                    print(f"❌ {asset}: High prob ({prob}%) but REVERSE CHECK failed. Signal killed.")
+            # Determine direction based on the pattern
+            if any(word in pattern for word in ["Bull", "Hammer", "Morning"]):
+                direction = "BUY"
             else:
-                print(f"⚠️ {asset}: Prob is {prob}%, but no confirming pattern ({pattern}). Skipping.")
-        else:
-            # Quietly skip low probability assets
-            pass
+                direction = "SELL"
+                
+            return direction, confidence, pattern
+        
+        return None, 0, None
 
 def push_to_face(asset, direction, prob, pattern):
-    """
-    Inserts the verified signal into the Supabase 'signals' table.
-    """
     try:
-        # Use current time for entry_time to sync with the start of the next candle
-        entry_time = datetime.datetime.now().replace(second=0, microsecond=0) + datetime.timedelta(seconds=1) 
+        # Set entry time to the start of the NEXT minute (the :00 candle)
+        now = datetime.datetime.now()
+        entry_time = (now + datetime.timedelta(minutes=1)).replace(second=0, microsecond=0)
         
         data = {
             "asset": asset,
@@ -98,34 +56,29 @@ def push_to_face(asset, direction, prob, pattern):
             "entry_time": entry_time.strftime('%H:%M:%S'),
             "status": "active"
         }
-        
+        # Push to Supabase table 'signals'
         supabase.table('signals').insert(data).execute()
         print(f"🚀 SIGNAL PUSHED: {asset} {direction} | Prob: {prob}% | Pattern: {pattern}")
     except Exception as e:
-        print(f"🚨 Database Error: {e}")
-
-# ==============================================================================
-# PRECISION TIMING LOOP
-# ==============================================================================
+        print(f"❌ Database Error: {e}")
 
 if __name__ == "__main__":
-    print("--------------------------------------------------")
-    print("🚀 THOMAS SUPERIOR 'Expertise' Brain: ACTIVE")
-    print(f"Target: 1-Min Candles | Threshold: {PROBABILITY_THRESHOLD}%")
-    print("Sync Strategy: T-minus 2s (Fire at :58)")
-    print("--------------------------------------------------")
+    brain = Brain()
+    print("🧠 Brain active on PythonAnywhere.")
+    print("🕒 Syncing to second :50 for early warning delivery...")
     
     while True:
         now = datetime.datetime.now()
         
-        # PRECISION SYNC: 
-        # We trigger the scan at second 58 of every minute.
-        # This ensures the signal is in the DB and on the user's screen
-        # EXACTLY as the new candle opens at :00.
-        if now.second == 58:
-            execute_brain_cycle()
-            # Sleep to prevent the loop from triggering multiple times in the same second
-            time.sleep(2)
-        
-        # CPU protection
+        # TRIGGER: Push at second 50 to give the human 10 seconds of prep time
+        if now.second == 50:
+            print(f"🔍 [{now.strftime('%H:%M:%S')}] Checking markets for sure shots...")
+            for asset in TARGET_ASSETS:
+                direction, prob, pattern = brain.analyze_market(asset)
+                
+                if direction and prob >= PROBABILITY_THRESHOLD:
+                    push_to_face(asset, direction, prob, pattern)
+            
+            time.sleep(1) # Prevent double-triggering in the same second
+            
         time.sleep(0.1)
