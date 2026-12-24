@@ -81,7 +81,6 @@ def push_to_face(asset, direction, prob, pattern):
 if __name__ == "__main__":
     brain = Brain()
     print("🤖 Crypto-Brain Active. Monitoring Binance Markets...")
-    
     while True:
         now = datetime.datetime.now ()
         if now.second == PUSH_SECOND:
