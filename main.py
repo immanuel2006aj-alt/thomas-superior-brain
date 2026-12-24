@@ -82,8 +82,6 @@ def push_to_face(asset, direction, prob, pattern):
         
         data = {
             "asset": asset,
-            " 
-
             "direction": direction,
             "probability": f"{prob}%",
             "pattern": pattern,
